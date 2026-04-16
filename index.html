@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>El Legado de las Cenizas - UMU Edition</title>
+    <style>
+        :root {
+            --bg: #050505; --panel: #111; --text: #dcdcdc;
+            --accent: #e74c3c; --money: #2ecc71; --anxiety: #f1c40f;
+            --skin: #ffdbac; --umu-red: #8a151b;
+        }
+        body { 
+            background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; 
+            margin: 0; display: flex; justify-content: center; height: 100vh; overflow: hidden; 
+        }
+        
+        #game-wrapper { 
+            display: grid; grid-template-columns: 320px 1fr 280px; gap: 15px; 
+            width: 100%; max-width: 1400px; padding: 15px; box-sizing: border-box; 
+        }
+
+        .panel { 
+            background: var(--panel); border: 1px solid #222; border-radius: 8px; 
+            padding: 20px; display: flex; flex-direction: column; overflow-y: auto; 
+        }
+
+        /* Avatar Evolutivo Detallado */
+        .face-container { 
+            width: 140px; height: 180px; background: var(--skin); margin: 0 auto 15px; 
+            border-radius: 40% 40% 50% 50%; position: relative; border: 2px solid #8d6e63; 
+            transition: 2s; box-shadow: 0 0 20px rgba(0,0,0,0.5); 
+        }
+        .eye { width: 16px; height: 10px; background: #1a1a1a; border-radius: 50%; position: absolute; top: 60px; }
+        .eye.l { left: 35px; } .eye.r { right: 35px; }
+        .ojeras { width: 35px; height: 15px; background: rgba(93, 64, 55, 0); position: absolute; top: 72px; border-radius: 50%; transition: 1s; }
+        .mouth { width: 50px; height: 4px; background: #8d4444; position: absolute; bottom: 45px; left: 45px; border-radius: 10px; transition: 0.5s; }
+
+        /* Estética UMU */
+        .umu-header { text-align: center; border-bottom: 2px solid var(--umu-red); margin-bottom: 15px; padding-bottom: 10px; }
+        .umu-logo { width: 60px; filter: grayscale(1) invert(1); }
+
+        /* Barras de Stats */
+        .stat-row { margin-bottom: 12px; }
+        .bar-label { font-size: 0.7em; text-transform: uppercase; color: #888; display: flex; justify-content: space-between; }
+        .bar-out { background: #000; height: 8px; border-radius: 4px; margin-top: 4px; border: 1px solid #333; overflow: hidden; }
+        .bar-in { height: 100%; width: 100%; transition: 0.8s ease; }
+
+        /* Centro: Narrativa */
+        #main-view { background: radial-gradient(circle at top, #1a1a1a 0%, #050505 100%); }
+        .location-tag { color: var(--anxiety); font-size: 0.8em; font-weight: bold; margin-bottom: 5px; }
+        .history { flex-grow: 1; font-size: 1.1em; line-height: 1.6; color: #bbb; overflow-y: auto; padding-right: 10px; }
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+        
+        button { 
+            background: #111; color: #eee; border: 1px solid #444; padding: 12px; 
+            cursor: pointer; border-radius: 4px; transition: 0.2s; font-size: 0.9em;
+        }
+        button:hover:not(:disabled) { border-color: var(--accent); background: #1a1a1a; }
+        button:disabled { opacity: 0.3; }
+
+        /* NPCs */
+        .npc-card { background: #000; padding: 10px; border-radius: 4px; margin-bottom: 10px; border-left: 3px solid #444; font-size: 0.85em; }
+        .npc-active { border-left-color: var(--money); }
+
+        /* Créditos Finales */
+        #death-screen { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: #000; flex-direction: column; align-items: center; justify-content: center; z-index: 100; 
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div class="panel">
+        <div class="umu-header">
+            <img src="https://www.um.es/documents/10734/0/Logo-UMU-blanco.png/c82669e2-6364-4e94-8113-397669d0f368?t=1557396735235" class="umu-logo" alt="UMU">
+            <div style="font-size: 0.6em; letter-spacing: 2px;">UNIVERSIDAD DE MURCIA</div>
+        </div>
+
+        <div class="face-container" id="face">
+            <div class="eye l"></div><div class="eye r"></div>
+            <div class="ojeras" style="left:28px;" id="oj-l"></div>
+            <div class="ojeras" style="right:28px;" id="oj-r"></div>
+            <div class="mouth" id="mouth"></div>
+        </div>
+
+        <div class="stat-row">
+            <div class="bar-label">Salud <span id="val-hp">100%</span></div>
+            <div class="bar-out"><div id="bar-hp" class="bar-in" style="background:var(--money)"></div></div>
+        </div>
+        <div class="stat-row">
+            <div class="bar-label">Paz Mental <span id="val-mp">100%</span></div>
+            <div class="bar-out"><div id="bar-mp" class="bar-in" style="background:#3498db"></div></div>
+        </div>
+        <div class="stat-row">
+            <div class="bar-label">Adicción <span id="val-ad">0%</span></div>
+            <div class="bar-out"><div id="bar-ad" class="bar-in" style="background:var(--accent); width:0%"></div></div>
+        </div>
+        
+        <div style="font-size: 1.2em; color: var(--money); margin-top: 10px; font-weight: bold; text-align:center;">
+            <span id="val-cash">$200</span>
+        </div>
+    </div>
+
+    <div class="panel" id="main-view">
+        <div class="location-tag" id="loc-name">📍 Campus de Espinardo</div>
+        <div style="font-size: 0.8em; color: #666; margin-bottom: 15px;" id="date-label">18 años - Semestre 1</div>
+        
+        <div class="history" id="history">
+            Has llegado a la universidad. El aire es distinto aquí. Javi, tu amigo de siempre, te espera en la puerta de la facultad con un cigarrillo en la mano. "Toma, para los nervios del primer día".
+        </div>
+
+        <div class="actions" id="action-grid">
+            </div>
+    </div>
+
+    <div class="panel">
+        <div style="font-size: 0.8em; font-weight: bold; margin-bottom: 15px; color: var(--accent);">RELACIONES Y TRABAJO</div>
+        <div id="npc-list">
+            <div class="npc-card npc-active"><b>Javi</b><br>Amigo de la infancia. Te incita.</div>
+        </div>
+        <div id="job-info" class="npc-card">
+            <b>Situación:</b> Estudiante<br>
+            <b>Desempeño:</b> -
+        </div>
+        <div style="margin-top: auto; font-size: 0.7em; color: #444; border-top: 1px solid #222; padding-top: 10px;">
+            Pulsa con cuidado. Cada decisión consume 6 meses de tu vida.
+        </div>
+    </div>
+</div>
+
+<div id="death-screen">
+    <h1 style="color: var(--accent); font-size: 3em;">EL HILO SE CORTÓ</h1>
+    <p id="death-msg" style="max-width: 600px; text-align: center; line-height: 1.6;"></p>
+    <div style="margin: 40px 0; text-align: center;">
+        <p>HECHO POR:</p>
+        <div style="color: var(--anxiety); font-size: 1.4em; font-weight: bold;">
+            Julio Lopez Torrente<br>
+            Pedro Vivancos Perez<br>
+            David Thomas Jimenez
+        </div>
+        <p style="margin-top: 20px;">Gracias por enseñarnos esta herramienta.</p>
+    </div>
+    <button onclick="location.reload()">VOLVER A EMPEZAR</button>
+</div>
+
+<script>
+    // ESTADO DEL JUEGO
+    let g = {
+        age: 18, sem: 1, hp: 100, mp: 100, ad: 0, cash: 200,
+        job: 0, // 0: Estudiante, 1: Becario, 2: Graduado, 3: Senior, 4: CEO
+        perf: 0,
+        smoking: false,
+        partner: null, // "Elena" o "Sara"
+        javiStatus: "Vivo",
+        location: "Campus"
+    };
+
+    const locs = {
+        "Campus": "📍 Campus de Espinardo",
+        "Oficina": "💼 Centro de Murcia",
+        "Casa": "🏠 Hogar",
+        "Club": "🌙 Sala de Fiestas",
+        "Gimnasio": "💪 Gimnasio UMU"
+    };
+
+    function update() {
+        document.getElementById('bar-hp').style.width = g.hp + "%";
+        document.getElementById('bar-mp').style.width = g.mp + "%";
+        document.getElementById('bar-ad').style.width = g.ad + "%";
+        document.getElementById('val-hp').innerText = Math.round(g.hp) + "%";
+        document.getElementById('val-mp').innerText = Math.round(g.mp) + "%";
+        document.getElementById('val-ad').innerText = Math.round(g.ad) + "%";
+        document.getElementById('val-cash').innerText = "$" + Math.floor(g.cash);
+        document.getElementById('date-label').innerText = `${g.age} años - Semestre ${g.sem}`;
+        document.getElementById('loc-name').innerText = locs[g.location];
+
+        // Rostro realista evolucionando
+        const face = document.getElementById('face');
+        const mouth = document.getElementById('mouth');
+        const ojL = document.getElementById('oj-l');
+        const ojR = document.getElementById('oj-r');
+
+        let r = 255 - (g.ad * 1.5);
+        let gr = 219 - (g.ad * 1.5);
+        let b = 172 - (g.ad * 1.2);
+        if (g.hp < 50) { r -= 30; gr -= 30; b -= 20; }
+        face.style.background = `rgb(${r},${gr},${b})`;
+        
+        ojL.style.background = `rgba(93, 64, 55, ${(100 - g.hp)/100})`;
+        ojR.style.background = `rgba(93, 64, 55, ${(100 - g.hp)/100})`;
+        mouth.style.borderRadius = g.mp < 40 ? "50% 50% 0 0" : "10px";
+
+        // Muerte
+        if (g.hp <= 0) finish("Tu cuerpo colapsó. El tabaco y el estrés ganaron la partida. No hubo tiempo para despedidas.");
+        if (g.cash < -500) finish("Arruinado. Has perdido tu casa y tu dignidad. Vives de la caridad, pidiendo un cigarro a desconocidos.");
+        if (g.age >= 80) finish("Has llegado al final del camino. Una vida de decisiones, humo y recuerdos.");
+    }
+
+    function move(to) {
+        g.location = to;
+        let msg = "";
+        switch(to) {
+            case "Campus": msg = "Vuelves a la facultad. Los libros pesan, pero el aire de la mañana te da un respiro."; break;
+            case "Oficina": msg = "El aire acondicionado de la oficina está seco. Tu jefe te mira de reojo mientras toses."; break;
+            case "Casa": msg = "El silencio de tu salón solo se rompe por el encendedor. Es tu zona de confort... o tu jaula."; break;
+            case "Club": msg = "Música alta y luces de neón. Aquí es fácil perder el control."; break;
+            case "Gimnasio": msg = "El esfuerzo físico te duele, pero tus pulmones agradecen el esfuerzo."; break;
+        }
+        document.getElementById('history').innerText = msg;
+        renderActions();
+    }
+
+    function nextSem(actionMsg, smokerNow, cost = 0, hpMod = 0, mpMod = 0) {
+        g.sem++;
+        if (g.sem > 2) { g.sem = 1; g.age++; }
+        
+        g.smoking = smokerNow;
+        g.cash -= cost;
+        g.hp += hpMod;
+        g.mp += mpMod;
+
+        // Lógica de adicción
+        if (g.smoking) {
+            g.ad = Math.min(100, g.ad + 10);
+            g.hp -= (2 + (g.ad/10));
+            g.mp = Math.min(100, g.mp + 15);
+            g.cash -= (30 + g.ad); // Gastas más cuanto más adicto eres
+        } else if (g.ad > 0) {
+            g.mp -= 25; // Síndrome de abstinencia
+            g.ad = Math.max(0, g.ad - 5);
+        }
+
+        // Sistema de Trabajo
+        if (g.job > 0) {
+            g.perf = (g.hp + g.mp) / 2;
+            if (g.perf < 40) {
+                actionMsg += " TRABAJO: Tu desempeño es pésimo. Tu jefe te ha sancionado.";
+                g.cash += 50; 
+                if (Math.random() > 0.6) { g.job = 0; actionMsg += " ¡HAS SIDO DESPEDIDO!"; }
+            } else {
+                g.cash += (g.job * 150);
+                if (g.perf > 85 && Math.random() > 0.7 && g.job < 4) {
+                    g.job++;
+                    actionMsg += " ¡PROMOCIÓN! Has ascendido de puesto.";
+                }
+            }
+        }
+
+        // Sara y Elena
+        if (g.age > 21 && !g.partner && g.location === "Campus" && Math.random() > 0.7) {
+            g.partner = "Elena";
+            actionMsg += " RELACIÓN: Has conocido a Elena en la biblioteca. Es la estabilidad que necesitabas.";
+        }
+        if (g.location === "Club" && g.age > 20 && Math.random() > 0.6) {
+            g.partner = "Sara";
+            actionMsg += " PELIGRO: Sara te ha invitado a una zona VIP. Te ofrece algo 'más fuerte' que el tabaco.";
+        }
+
+        document.getElementById('history').innerText = actionMsg;
+        update();
+        renderActions();
+    }
+
+    function renderActions() {
+        const grid = document.getElementById('action-grid');
+        grid.innerHTML = "";
+
+        // Acciones por Ubicación
+        if (g.location === "Campus") {
+            addBtn("Estudiar duro (MP-10)", () => nextSem("Hincas los codos. Te gradúas con honores pero tu cabeza va a explotar.", g.smoking, 0, 0, -10));
+            if (g.job === 0 && g.age > 21) addBtn("Buscar Beca", () => { g.job = 1; nextSem("Te han aceptado como becario. Empieza tu carrera.", g.smoking); });
+        }
+
+        if (g.location === "Gimnasio") {
+            addBtn("Entrenar a fondo ($40, HP+10)", () => nextSem("Sudar te hace sentir vivo. El tabaco sabe peor después de esto.", g.smoking, 40, 10, 5));
+        }
+
+        if (g.location === "Club" && g.partner === "Sara") {
+            addBtn("Probar droga de Sara (HP-25, MP+50)", () => {
+                g.ad += 25;
+                nextYearSara();
+            });
+        }
+
+        // Acciones Globales
+        addBtn(g.smoking ? "Fumar (Paz mental+)" : "Encender cigarro", () => nextSem("El humo llena tus pulmones. El estrés se desvanece, pero tu corazón late pesado.", true));
+        
+        if (g.ad > 0) {
+            addBtn("Intentar dejarlo (MP-30)", () => {
+                if (g.mp < 35) alert("Estás demasiado inestable para dejarlo ahora.");
+                else nextSem("Tiras el paquete. Empieza una guerra contra ti mismo.", false);
+            });
+        }
+
+        // Movimiento
+        if (g.location !== "Campus") addBtn("Ir a la UMU", () => move("Campus"));
+        if (g.location !== "Oficina" && g.age > 22) addBtn("Ir a la Oficina", () => move("Oficina"));
+        if (g.location !== "Club") addBtn("Ir al Club", () => move("Club"));
+        if (g.location !== "Gimnasio") addBtn("Ir al Gimnasio", () => move("Gimnasio"));
+        if (g.location !== "Casa") addBtn("Ir a Casa", () => move("Casa"));
+    }
+
+    function nextYearSara() {
+        nextSem("Sara te sonríe mientras tus sentidos estallan. Estás entrando en un agujero negro.", true, 100, -25, 50);
+    }
+
+    function addBtn(txt, fn) {
+        const b = document.createElement('button');
+        b.innerText = txt; b.onclick = fn;
+        document.getElementById('action-grid').appendChild(b);
+    }
+
+    function finish(m) {
+        document.getElementById('game-wrapper').style.display = "none";
+        document.getElementById('death-screen').style.display = "flex";
+        document.getElementById('death-msg').innerText = m;
+    }
+
+    function renderNPCs() {
+        const list = document.getElementById('npc-list');
+        list.innerHTML = "";
+        const c1 = document.createElement('div');
+        c1.className = "npc-card";
+        c1.innerHTML = `<b>Javi</b><br>${g.javiStatus}`;
+        list.appendChild(c1);
+
+        if (g.partner) {
+            const c2 = document.createElement('div');
+            c2.className = "npc-card npc-active";
+            c2.innerHTML = `<b>${g.partner}</b><br>Compañera`;
+            list.appendChild(c2);
+        }
+    }
+
+    // Inicio
+    setInterval(renderNPCs, 1000);
+    update();
+    renderActions();
+
+</script>
+</body>
+</html>
